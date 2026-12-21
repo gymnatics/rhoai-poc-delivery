@@ -1,0 +1,3 @@
+# user	password variable in the Secret	what the presenter uses it for
+app-chatbot	APP_CHATBOT_PASSWORD	B1/B4: developer who creates an API key
+auditor1	AUDITOR1_PASSWORD	F1: read-only auditor

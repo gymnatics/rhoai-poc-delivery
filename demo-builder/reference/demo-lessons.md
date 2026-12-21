@@ -30,4 +30,37 @@
 - **Run shellcheck locally before the first push** and avoid `pwd=`-style keys in tests: GitGuardian flags them as
   generic passwords even when the local hook passes.
 - **Presenter helper scripts get sourced from zsh on macOS.** Use `${BASH_SOURCE[0]:-$0}`.
+- **Terminal recordings wait for the prompt, never for a fixed time.** The presenter shell runs several `oc` calls before
+  its first prompt and each command ends when the prompt returns. Stamp the prompt (a counter bumped from
+  `PROMPT_COMMAND`, invisible on screen), wait for the first stamp (up to a minute), and make `run` return only after the
+  next one. Fixed waits typed the next command into a busy shell. The kit does this in `openTerminal`/`run`; keep
+  `recording/term.rc` free of recorder code.
+- **Proof steps in a recording are deterministic scripted commands.** LLM output differs on every take, so a caption
+  or a verify check that depends on what the model said breaks. Script the proof (a denied write, a table of denied
+  events, a policy diff); let the agent segment be context, captioned with what the setup guarantees.
+- **Discover dashboard selectors with `rdk snap` before writing a spec.** Selectors written from memory failed on
+  the real UI; snapshots (PNG + aria tree) of the live pages give the roles and text to use. Use a soft highlight for
+  elements that may be absent so a missing one skips the box instead of failing the act.
+- **Run live steps one `--only` at a time with a watcher.** A step that waits on an image pull or a crash looping pod
+  looks like a hang. Watch for `ImagePullBackOff`, `ErrImagePull`, `CrashLoopBackOff`, `CreateContainerConfigError` and failed
+  builds, and stop on the first state change that is an error. Fix in the repo, never by hand on the cluster.
+- **Captions must not cover what the viewer needs to read.** Terminal text was drawn under the caption bar, hiding the
+  line being typed. The terminal reserves the caption strip at the bottom of the frame (kit `CAPTION_STRIP_PX`), so text
+  never renders there; check a few full-size frames of each terminal act.
+- **Explain error-looking noise with `explain` captions.** Agents probe for files ("File not found"), models call tools
+  the agent lacks ("No tool named search"), and images lack interpreters ("python: command not found"). A viewer reads
+  these as failures. Fix the cause when it is cheap (add the interpreter link), and otherwise add a `kind: explain` caption
+  that is true for every take. Review the contact sheet for unexplained errors before publishing.
+- **Fast-forward long agent segments, do not cut them.** Waits over 20 seconds (agent working, build, rollout) are
+  sped up at render time with a visible "sped up" badge and a caption that says what is happening; cutting hides that the
+  agent really took that long.
+- **Agent images need the interpreters and tools the agent shells out to.** Link `python3` and `python` to the versioned
+  interpreter (the network policy still sees the real `/usr/bin/python3.12` path) and ship `ripgrep` (`rg`) for coding
+  agents that search with it. UBI minimal has neither.
+- **Playwright wipes its `outputDir` at the start of every run.** If it is `recording/out/raw`, the raw act videos are
+  deleted. Use `./recording/out/pw-results`, and set the test timeout to minutes (acts run for minutes; the default 30 s
+  kills them). The kit fixture now errors when `outputDir` is or contains the raw directory.
+- **An agent demo needs its own MaaS subscription.** The free tier allows about 100 tokens a minute, which an agent
+  uses up in one prompt. Create a demo-owned subscription with a realistic limit, mint the key into a labelled Secret,
+  and delete both on cleanup.
 

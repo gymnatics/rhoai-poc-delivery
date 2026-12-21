@@ -9,8 +9,8 @@
 #                pods: uid + restart count; helm releases: revision), run `deploy` again, snapshot again;
 #                any difference (a regenerated Secret, a restarted or recreated pod, a new helm revision) fails.
 #   --end clean  also cleans up once more and checks leftovers; --end deployed (default) leaves it deployed.
-# Leftovers: labelled resources cluster-wide plus tests/live/leftovers.txt in the repo (optional; one entry per
-#   line, `KIND` or `KIND/NAME`, checked in each demo namespace; `#` comments).
+# Leftovers: labelled resources cluster-wide plus tests/live/leftovers.txt in the repo (optional; `KIND[/NAME] NAMESPACE|-` per
+#   line ("-" = cluster-scoped; NAME pins one object in a shared namespace; `#` comments).
 # Outputs in the run dir: timings.tsv (cycle, phase, seconds, rc), idempotency.txt, leftovers.txt,
 #   compat-row.md (a draft COMPATIBILITY.md row to review and paste). Exit non-zero names the failing phase.
 set -uo pipefail
@@ -68,18 +68,23 @@ STEPS="$(printf '%s\n' "$STEPS_RAW" | tr -s ' \t' '\n\n' | grep -v '^$' || true)
 [ -n "$STEPS" ] || db_warn "deploy.sh has no --list-steps (update from the template); timing the whole deploy only"
 
 check_leftovers() { # LABEL
-  local found="" out ns kind
+  local found="" out
   out="$(oc get all,configmap,secret,pvc,serviceaccount,role,rolebinding,route,networkpolicy -A -l "$LABEL" -o name 2>/dev/null || true)"
   [ -z "$out" ] || found="$out"
   if [ -f "$REPO/tests/live/leftovers.txt" ]; then
-    for ns in $(yq '.namespaces[]' "$REPO/demo.yaml"); do
-      while IFS= read -r kind; do
-        case "$kind" in ''|'#'*) continue ;; esac
-        out="$(oc get "$kind" -n "$ns" -o name 2>/dev/null || true)"
-        [ -z "$out" ] || found="$found
-$ns: $out"
-      done < "$REPO/tests/live/leftovers.txt"
-    done
+    # Template contract, one per line: KIND[/NAME] NAMESPACE|-   ("-" = cluster-scoped)
+    local ref where
+    while read -r ref where _; do
+      case "$ref" in ''|'#'*) continue ;; esac
+      if [ -z "$where" ]; then db_warn "leftovers.txt: '$ref' has no NAMESPACE column (use - for cluster-scoped); skipped"; continue; fi
+      if [ "$where" = "-" ]; then
+        out="$(oc get "$ref" --ignore-not-found -o name 2>/dev/null || true)"
+      else
+        out="$(oc get "$ref" -n "$where" --ignore-not-found -o name 2>/dev/null || true)"
+      fi
+      [ -z "$out" ] || found="$found
+$where: $out"
+    done < "$REPO/tests/live/leftovers.txt"
   fi
   if [ -n "$found" ]; then
     { echo "[$1] leftovers:"; printf '%s\n' "$found"; } | db_mask | tee -a "$LEFT" >> "$DB_RUN_LOG"

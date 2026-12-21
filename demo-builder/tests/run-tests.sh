@@ -53,6 +53,14 @@ case "$*" in
 esac
 exit 0
 STUB
+cat > "$TMP/bin/helm" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in
+  "list -n "*"-o json") r="$(cat "$STUB_STATE/helm-rev" 2>/dev/null || echo 1)"; printf '[{"name":"demo","revision":"%s"}]\n' "$r" ;;
+esac
+exit 0
+STUB
+chmod +x "$TMP/bin/helm"
 cat > "$TMP/bin/npx" <<'STUB'
 #!/usr/bin/env bash
 echo "npx $*" >> "$STUB_NPX_LOG"
@@ -115,6 +123,7 @@ case "$cmd" in
     echo "deploying step=${only:-all} token=$FAKE_API_TOKEN host=console.apps.cluster-abc.example.org"
     if [ -z "$only" ]; then
       if [ -f "$S/deployed" ] && [ "${STUB_INJECT_RESTART:-}" = 1 ]; then echo $(( $(cat "$S/restarts" 2>/dev/null || echo 0) + 1 )) > "$S/restarts"; fi
+      echo $(( $(cat "$S/helm-rev" 2>/dev/null || echo 0) + ${STUB_HELM_BUMP:-1} )) > "$S/helm-rev"
       touch "$S/deployed"; exit 0
     fi
     [ "$only" != "${STUB_FAIL_STEP:-}" ] || { echo "step $only failed on purpose"; exit 1; }
@@ -131,7 +140,7 @@ esac
 exit 0
 STUB
 }
-reset_stub_state() { rm -rf "$STUB_STATE"; mkdir -p "$STUB_STATE"; : > "$STUB_OC_LOG"; unset STUB_FAIL_STEP STUB_IMAGEPULL_STEP STUB_HANG_STEP STUB_INJECT_RESTART STUB_VERIFY_FAIL STUB_NO_LIST; }
+reset_stub_state() { rm -rf "$STUB_STATE"; mkdir -p "$STUB_STATE"; : > "$STUB_OC_LOG"; unset STUB_FAIL_STEP STUB_IMAGEPULL_STEP STUB_HANG_STEP STUB_INJECT_RESTART STUB_VERIFY_FAIL STUB_NO_LIST STUB_HELM_BUMP; }
 
 # ---- 1. new-demo ----------------------------------------------------------------------------------------
 NAME=scaffold-test
@@ -254,6 +263,13 @@ RUN="$(find "$DEMO_BUILDER_STATE/stubdemo/runs" -name timings.tsv | sort | tail 
 [ "$(awk -F'\t' '$2=="verify"' "$RUN/timings.tsv" | wc -l | tr -d ' ')" = 2 ] && grep -q "$(printf 'redeploy')" "$RUN/timings.tsv"; expect "reliability wrote timings.tsv (2 verify rows + redeploy)" $?
 grep -q '^| 3.6 | 4.22 | tested |' "$RUN/compat-row.md" && grep -q '2 cycles ok, idempotent, zero leftovers' "$RUN/compat-row.md"; expect "reliability drafted a COMPATIBILITY row" $?
 grep -q 'idempotent' "$RUN/idempotency.txt"; expect "idempotency snapshot compared equal" $?
+
+RUN="$(ls -td "$DEMO_BUILDER_STATE"/*/runs/* | head -1)"
+grep -q 'helm demo revision=' "$RUN/snap-before.txt" && grep -q 'idempotent' "$RUN/idempotency.txt"; expect "idempotency passes when a redeploy adds one helm revision" $?
+
+reset_stub_state; export STUB_HELM_BUMP=2; echo 1 > "$STUB_STATE/helm-rev"
+OUT="$(bash "$BIN/reliability.sh" "$DEMO" --context ctx-test --cycles 1 2>&1)"; rc=$?
+[ "$rc" -eq 1 ] && grep -q 'FAILED phase: idempotency' <<<"$OUT" && grep -q 'helm demo revision' <<<"$OUT"; expect "idempotency fails when a redeploy jumps more than one helm revision" $? "$OUT"
 
 reset_stub_state; export STUB_INJECT_RESTART=1
 OUT="$(bash "$BIN/reliability.sh" "$DEMO" --context ctx-test --cycles 1 2>&1)"; rc=$?

@@ -7,7 +7,8 @@
 # one `deploy`), verify (every row must be PASS or WARN, no FAIL). After the last cycle:
 #   idempotency: snapshot (Secrets labelled app.kubernetes.io/part-of=<name>: uid + resourceVersion;
 #                pods: uid + restart count; helm releases: revision), run `deploy` again, snapshot again;
-#                any difference (a regenerated Secret, a restarted or recreated pod, a new helm revision) fails.
+#                a regenerated Secret, a restarted or recreated pod, or a helm revision that moved by more than
+#                one fails (an upgrade always adds one revision).
 #   --end clean  also cleans up once more and checks leftovers; --end deployed (default) leaves it deployed.
 # Leftovers: labelled resources cluster-wide plus tests/live/leftovers.txt in the repo (optional; `KIND[/NAME] NAMESPACE|-` per
 #   line ("-" = cluster-scoped; NAME pins one object in a shared namespace; `#` comments).
@@ -128,8 +129,15 @@ IDEM="$DB_RUN_DIR/idempotency.txt"
 snapshot > "$DB_RUN_DIR/snap-before.txt"
 timed "$CYCLES" redeploy demo deploy -n "$NS" || die_phase "idempotency redeploy" "second deploy failed"
 snapshot > "$DB_RUN_DIR/snap-after.txt"
-if diff "$DB_RUN_DIR/snap-before.txt" "$DB_RUN_DIR/snap-after.txt" > "$IDEM.diff" 2>&1; then
-  echo "idempotent: no Secret, pod or helm revision changed" | tee "$IDEM" >> "$DB_RUN_LOG"
+helm_rev_jumps() {
+  awk '$1 == "helm" { split($3, kv, "="); if (FILENAME == ARGV[1]) b[$2] = kv[2]; else a[$2] = kv[2] }
+       END { for (r in a) if (!(r in b) || a[r] - b[r] > 1) print "helm " r " revision " (r in b ? b[r] : "none") " -> " a[r] }' "$1" "$2"
+}
+grep -v '^helm ' "$DB_RUN_DIR/snap-before.txt" > "$DB_RUN_DIR/snap-before.nohelm"
+grep -v '^helm ' "$DB_RUN_DIR/snap-after.txt" > "$DB_RUN_DIR/snap-after.nohelm"
+{ diff "$DB_RUN_DIR/snap-before.nohelm" "$DB_RUN_DIR/snap-after.nohelm"; helm_rev_jumps "$DB_RUN_DIR/snap-before.txt" "$DB_RUN_DIR/snap-after.txt"; } > "$IDEM.diff" 2>&1
+if [ ! -s "$IDEM.diff" ]; then
+  echo "idempotent: no Secret or pod changed; helm revisions moved by at most one" | tee "$IDEM" >> "$DB_RUN_LOG"
 else
   { echo "NOT idempotent: a second deploy changed live objects"; db_mask < "$IDEM.diff"
     grep -q 'restarts=' "$IDEM.diff" && echo "(includes a pod restart or recreation)"; } | tee "$IDEM" | tee -a "$DB_RUN_LOG"

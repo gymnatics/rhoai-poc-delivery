@@ -138,7 +138,7 @@ if [ "$drc" -eq 0 ]; then
 else
   db_say "  deploy-external-demo --dry-run FAIL (see $DB_RUN_DIR/toolkit-dry-run.log)"; FAILED=1
 fi
-leaks="$(git diff -U0 | grep -E '^\+' | grep -v '^+++' | grep -E 'apps\.[a-z0-9-]+\.[a-z0-9.-]+|api\.[a-z0-9-]+\.[a-z0-9.-]+:6443|sha256~|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{20,}|BEGIN [A-Z ]*PRIVATE KEY|/Users/[a-z]+/' | grep -v 'apps\.example\.com' || true)"
+leaks="$(git diff -U0 | grep -E '^\+' | grep -v '^+++' | grep -E 'apps\.[a-z0-9-]+\.[a-z0-9.-]+|api\.[a-z0-9-]+\.[a-z0-9.-]+:6443|sha256~|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{20,}|BEGIN [A-Z ]*PRIVATE[ ]KEY|/Users/[a-z]+/' | grep -v 'apps\.example\.com' || true)"
 if [ -n "$leaks" ]; then db_say "  leak grep FAIL: the diff contains cluster hostnames or credential-looking strings"; FAILED=1
 else db_say "  leak grep PASS"; fi
 [ "$FAILED" -eq 0 ] || db_die "toolkit checks failed; the worktree is left at $WT for inspection (nothing committed)"

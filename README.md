@@ -19,9 +19,10 @@ The tools live in `poc-delivery/scripts/`; `demo-builder/` links to them.
 | Hand-over | Run-sheet HTML template (timers, Logins table, fallbacks), presenter kit and team zip builder |
 | Report | Report outline and a number-by-number fact-check checklist |
 
-**demo-builder** phases: PRD and story → tier check and architecture → portable build (starter repo in
-`demo-builder/templates/repo/`) → reliability and reset → storyboard, recording and 5/15/45-min talk tracks →
-redaction and publish → per-version maintenance. Readiness gate: `demo-builder/reference/readiness-checklist.md`.
+**demo-builder** (one call builds a demo): intake + PRD → research and tier check → offline build from the
+`gymnatics/rhoai-demo-template` GitHub template → live build and 3-cycle reliability gate → recording with
+`gymnatics/rhoai-demo-kit` and 5/15/45-min talk tracks → publish → registration in the RHOAI toolkit. Gates G1-G7 in
+`demo-builder/reference/gates.md`; scripts in `demo-builder/bin/`; subagent briefs in `demo-builder/prompts/`.
 
 `poc-delivery/reference/lessons-learned.md` lists what went wrong in a real RHOAI 3.5 PoC and what to do instead.
 

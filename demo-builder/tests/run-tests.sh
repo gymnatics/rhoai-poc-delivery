@@ -75,6 +75,7 @@ case "$*" in
   "get secret"*"-o json"*)
     if [ -f "$S/deployed" ]; then echo '{"items":[{"metadata":{"name":"s1","uid":"uid-s1","resourceVersion":"11"}}]}'; else echo '{"items":[]}'; fi ;;
   "get all,"*"-o name"*) [ -f "$S/leftover" ] && echo "secret/leftover-1"; exit 0 ;;
+  "get maassubscription/demo-sub -n models-as-a-service --ignore-not-found -o name") [ -f "$S/leftover-named" ] && echo "maassubscription.maas.opendatahub.io/demo-sub"; exit 0 ;;
   "get datasciencecluster"*) echo "3.6.0" ;;
   "get clusterversion"*) echo "4.22.1" ;;
   *) echo "stub oc output for: $* (token $FAKE_API_TOKEN, console https://console.apps.cluster-abc.example.org)" ;;
@@ -218,6 +219,16 @@ ls "$DIAG"/describe-pods-* >/dev/null 2>&1 && grep -q 'ImagePullBackOff' "$DIAG/
 reset_stub_state; export STUB_HANG_STEP=preflight
 OUT="$(bash "$BIN/live-steps.sh" "$DEMO" --context ctx-test --interval 1 --stuck-secs 2 2>&1)"; rc=$?
 [ "$rc" -eq 4 ] && grep -q 'FAILED step: preflight' <<<"$OUT" && grep -q 'stuck' <<<"$OUT"; expect "live-steps detects a stuck step (exit 4)" $? "$OUT"
+
+# leftovers.txt rows (template format KIND[/NAME] NAMESPACE|-): a named object in a shared namespace
+mkdir -p "$DEMO/tests/live"; printf '# test\nmaassubscription/demo-sub models-as-a-service\n' > "$DEMO/tests/live/leftovers.txt"
+reset_stub_state; touch "$STUB_STATE/leftover-named"
+OUT="$(bash "$BIN/reliability.sh" "$DEMO" --context ctx-test --cycles 1 2>&1)"; rc=$?
+[ "$rc" -eq 1 ] && grep -q 'demo-sub' <<<"$OUT$(cat "$DEMO_BUILDER_STATE"/*/runs/*/leftovers.txt 2>/dev/null)"; expect "reliability fails on a named leftover from leftovers.txt" $? "$OUT"
+reset_stub_state
+OUT="$(bash "$BIN/reliability.sh" "$DEMO" --context ctx-test --cycles 1 2>&1)"; rc=$?
+expect "reliability passes when the named leftover is gone" "$rc" "$OUT"
+rm -f "$DEMO/tests/live/leftovers.txt"
 
 reset_stub_state; export STUB_NO_LIST=1
 OUT="$(bash "$BIN/live-steps.sh" "$DEMO" --context ctx-test --interval 1 2>&1)"; rc=$?

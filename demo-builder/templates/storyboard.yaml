@@ -1,0 +1,11 @@
+# Storyboard: one entry per recorded step. Drives the recording script, captions and the run sheet.
+demo: {{name}}
+version: 0.1.0
+steps:
+  - id: s1-open
+    proof_point: 1
+    caption: "Step 1 · {{what the viewer sees and why it matters}}"
+    action: "{{UI click path or terminal command}}"
+    expect: "{{exact screen state / output that proves it}}"
+    wait: none            # none | fast-forward (long waits get the fast-forward badge)
+    fallback: "{{saved result or video segment}}"

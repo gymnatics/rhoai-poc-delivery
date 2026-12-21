@@ -1,7 +1,14 @@
 # rhoai-poc-delivery
 
-A Claude Code skill (`poc-delivery/`) for running customer proofs of concept on Red Hat OpenShift AI, from the
-requirements sheet to the results report, plus the tools that made the first one work.
+Two Claude Code skills for Red Hat OpenShift AI field work, sharing one set of tools:
+
+- **`poc-delivery/`**: run a customer proof of concept, from the requirements sheet to the results report.
+- **`demo-builder/`**: build a reusable public demo in its own repo, from the PRD to a tested, recorded demo that
+  survives RHOAI upgrades (demo repo contract: `deploy.sh`, `demo.yaml`, kustomize manifests, verify/cleanup).
+
+The tools live in `poc-delivery/scripts/`; `demo-builder/` links to them.
+
+**poc-delivery** phases:
 
 | Phase | What you get |
 |---|---|
@@ -12,6 +19,10 @@ requirements sheet to the results report, plus the tools that made the first one
 | Hand-over | Run-sheet HTML template (timers, Logins table, fallbacks), presenter kit and team zip builder |
 | Report | Report outline and a number-by-number fact-check checklist |
 
+**demo-builder** phases: PRD and story → tier check and architecture → portable build (starter repo in
+`demo-builder/templates/repo/`) → reliability and reset → storyboard, recording and 5/15/45-min talk tracks →
+redaction and publish → per-version maintenance. Readiness gate: `demo-builder/reference/readiness-checklist.md`.
+
 `poc-delivery/reference/lessons-learned.md` lists what went wrong in a real RHOAI 3.5 PoC and what to do instead.
 
 ## Install
@@ -19,9 +30,10 @@ requirements sheet to the results report, plus the tools that made the first one
 ```bash
 git clone https://github.com/gymnatics/rhoai-poc-delivery.git ~/rhoai-poc-delivery
 ln -s ~/rhoai-poc-delivery/poc-delivery ~/.claude/skills/poc-delivery
+ln -s ~/rhoai-poc-delivery/demo-builder ~/.claude/skills/demo-builder
 ```
 
-Then ask Claude Code to "start a PoC" or type `/poc-delivery`.
+Then ask Claude Code to "start a PoC" (`/poc-delivery`) or "build a new demo" (`/demo-builder`).
 
 Companion pieces: the `rhoai-knowledge` and `toolkit-ops` skills (support tiers, cluster checks) and the demo repo
 [rhoai-ai-governance-demo](https://github.com/gymnatics/rhoai-ai-governance-demo) (ready-made AI governance

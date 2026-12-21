@@ -1,0 +1,16 @@
+# Demo manifest (contract read by the toolkit's external-demo deployer).
+name: "{{name}}"
+version: 0.1.0
+description: "{{one line}}"
+rhoai: {min: "3.6", max_tested: "3.6", tested: ["3.6"]}
+features:
+  - {name: "{{feature}}", tier: GA}           # GA | TP | DP
+prereqs:
+  dsc_components: ["kserve", "trustyai"]   # replace
+  operators: ["rhods-operator"]            # replace
+  model: {tool_calling: false, min_ctx: 8192}
+gpu: {count: 1}
+namespaces: ["{{name}}"]
+secrets_required: []                           # created by deploy.sh from the user's input, never committed
+entrypoints: {deploy: deploy.sh, verify: verify/verify.sh, cleanup: cleanup/cleanup.sh}
+notebooks: {workbench_image: ""}

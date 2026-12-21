@@ -1,0 +1,9 @@
+PRD.md
+Decisions.md
+.state/
+.secrets/
+secrets/
+recordings/out/
+node_modules/
+__pycache__/
+.DS_Store

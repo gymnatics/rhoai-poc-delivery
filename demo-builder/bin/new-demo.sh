@@ -127,6 +127,19 @@ EOF_FILES
     case "$KEEP" in *" $m "*) continue ;; esac
     rm -f "lib/optional/$m.sh"
     rm -rf "manifests/optional/$m"
+    # Remove the module's block in the offline tests: from its "# <m>.sh:" marker up to the next
+    # module marker or "# OPTIONAL_TESTS_END" (template contract), so the scaffold's tests pass.
+    if [ -f tests/offline/run.sh ] && grep -q "^# $m\.sh:" tests/offline/run.sh; then
+      awk -v mod="$m" '
+        $0 ~ "^# " mod "\\.sh:" { skip = 1; next }
+        skip && ($0 ~ /^# (images|maas|relogin|image-build)\.sh:/ || $0 ~ /^# OPTIONAL_TESTS_END/) { skip = 0 }
+        !skip { print }
+      ' tests/offline/run.sh > tests/offline/run.sh.tmp.$$ && mv tests/offline/run.sh.tmp.$$ tests/offline/run.sh
+    fi
+    # README "Optional modules" table row for the module, if present
+    if [ -f README.md ]; then
+      grep -v "^| \`$m\.sh\`" README.md > README.md.tmp.$$ && mv README.md.tmp.$$ README.md
+    fi
   done
   rmdir lib/optional manifests/optional 2>/dev/null || true
 

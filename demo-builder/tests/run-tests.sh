@@ -161,6 +161,16 @@ if [ -d "$TEMPLATE_DIR/.git" ]; then
   [ "$rc" -eq 0 ] && grep -q 'already applied' <<<"$OUT"; expect "new-demo is idempotent" $? "$OUT"
   bash "$BIN/new-demo.sh" "$NAME" --dest "$TMP/src" --push >/dev/null 2>&1; [ $? -ne 0 ] && ! grep -q 'pr create' "$STUB_GH_LOG"; expect "--push without an origin fails before any gh call" $?
 
+  # pruning: only the requested optional modules (and their tests/README rows) remain
+  P="$TMP/prune"; mkdir -p "$P"
+  mkdir -p "$DEMO_BUILDER_STATE/pruned-demo"; printf 'Status: approved\n' > "$DEMO_BUILDER_STATE/pruned-demo/PRD.md"
+  bash "$BIN/new-demo.sh" pruned-demo --dest "$P" --local "$TEMPLATE_DIR" --with maas >/dev/null 2>&1
+  PD="$P/pruned-demo"
+  [ "$(ls "$PD/lib/optional" 2>/dev/null | tr '\n' ' ')" = "maas.sh " ]; expect "--with maas keeps only lib/optional/maas.sh" $?
+  ! grep -Eq '^# (images|relogin|image-build)\.sh:' "$PD/tests/offline/run.sh" && grep -q '^# maas\.sh:' "$PD/tests/offline/run.sh"; expect "pruned modules' offline test blocks removed, kept module's block stays" $?
+  ! grep -Eq '^\| `(images|relogin|image-build)\.sh`' "$PD/README.md"; expect "pruned modules' README rows removed" $?
+  ( cd "$PD" && PATH="$REAL_PATH" bash tests/offline/run.sh >/dev/null 2>&1 ); expect "pruned scaffold's own offline tests pass" $?
+
   # ---- 2. gate ----
   OUT="$(bash "$BIN/gate.sh" "$SCAFFOLD" 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] && grep -q 'GATE PASS' <<<"$OUT"; expect "gate.sh on the fresh scaffold returns 0" $? "$OUT"
